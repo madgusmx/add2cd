@@ -1,0 +1,14 @@
+#!/bin/bash
+if test -z "$1" ; then echo "Nada para agregar"; exit 0 ; fi
+export CDR_DEVICE="0,0,0"
+export CDR_SPEED=52
+export CDR_FIFOSIZE=24m
+CDSTAT=`cdrecord -msinfo 2>/dev/null`
+#echo "$CDSTAT"
+if test -n "$CDSTAT"; then echo "Continuando multisesion"; else echo "Empezando nueva sesion"; fi
+XTRAS=$(if test -n "$CDSTAT"; then echo "-M $CDR_DEVICE -C `cdrecord -msinfo`"; else echo ""; fi)
+echo "Extra options: $XTRAS"
+echo "mkisofs -r -L -l -J $XTRAS -gui "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9"| cdrecord gracetime=2 -multi -v -eject -waiti -data -"
+sleep 2
+mkisofs -r -L -l -J $XTRAS -gui $1 $2 $3 $4 $5 $6 $7 $8 $9 | cdrecord -multi -v -eject -data -
+#du -csh $@ | while read i 
