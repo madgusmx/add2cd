@@ -6,18 +6,18 @@
 #Lic.		:GNU/GPL
 #Url		:http://www.compunauta.com/forums/linux/grabarcds/add2cd.html
 #Url2		:http://www.compunauta.com/forums/linux/grabarcds/img/add2cd
-#cdrecord	:Cdrecord 1.11a28 (i686-suse-linux) Copyright (C) 1995-2002 J÷rg Schilling
+#cdrecord	:Cdrecord-Clone 2.01 (i686-pc-linux-gnu) Copyright (C) 1995-2004 Jrg Schilling
 #			:and avobe
-#mkisofs	:mkisofs 1.15a27 (i686-suse-linux)
+#mkisofs	:mkisofs 2.01 (i686-pc-linux-gnu)
 #			:and avobe
 #Descripción	:Agrega datos a un CDR o CDRW en modo multisesión, interfaz para cdrecord
 #Description	:Add data onto a CDR or CDRW in multisession mode, frontend for cdrecord
-$VERSION="2.0-03-10-2004"; #LAST MODIFY
+$VERSION="2.1-20050720"; #LAST MODIFY
 #########################################################################
 #########################  SETUP DEFAULTS  ##############################
-$CDR_DEVICE="0,0,0"; 	#DISPOSITIVO SCSI, BUSCARLO CON:cdrecord -scanbus
+$CDR_DEVICE="/dev/cdrw"; 	#DISPOSITIVO SCSI, BUSCARLO CON:cdrecord -scanbus
 						#SCSI DEVICE OR IDE DEVICE try:cdrecord -scanbus
-$CDR_SPEED="52";		#MAXIMA VELOCIDAD, SI EL SISTEMA SE ENLENTECE, BAJAR
+$CDR_SPEED="16";		#MAXIMA VELOCIDAD, SI EL SISTEMA SE ENLENTECE, BAJAR
 						#MAX SPEED, IF SYSTEM GOES SLOW, DOWN IT
 $CDR_FIFOSIZE="30m";	#TAMAÑO DEL BUFFER, NO SE PUEDE MAS DE 30m
 						#BUFFER SIZE, CAN'T BE MORE THAN 30m
@@ -35,29 +35,31 @@ $CDR_XTRAS="driveropts=burnfree";
 			#FLAGS EXTRAS PARA USO GENERAL VER:add2cd --help
 			#EXTRA FLAGS FOR GENERAL PURPOSE SEE: add2cd --help
 			#SOME RECORDERS HAS NO OPTION BURNFREE BUT USE IT AS DEFAULT
-$DUMMY="";	#SOLO PARA DEBUG, EN CASO DE REPROGRAMACION
+$DUMMY="";		#SOLO PARA DEBUG, EN CASO DE REPROGRAMACION
 			#JUST FOR DEBUG IF YOU WISH TO TOUCH THE CODE
 #########################################################################
-$MKF_XTRAS="-graft-points";
+$MKF_XTRAS="-J -r -allow-leading-dots -graft-points";
 			#FLAGS EXTRAS PARA USO GENERAL VER:add2cd --help
 			#EXTRA FLAGS FOR GENERAL PURPOSE SEE: add2cd --help
 #########################################################################
 $DEBUG="off";		#ENSEÑA LA LINEA DE CDRECORD ANTES DE EJECUTARLA
-					#SHOWS CDRECORD CMDLINE BEFORE RUN IT, PUT "on"
+			#SHOWS CDRECORD CMDLINE BEFORE RUN IT, PUT "on"
 $CDR_SIZE="650";	#TAMAÑO POR DEFECTO DADO CASOS MUY ESPECIALES
-					#DEFAULT SIZE FOR VERY SPECIAL CASES
+			#DEFAULT SIZE FOR VERY SPECIAL CASES
 $CDR_MIN="74";		#TAMAÑO POR DEFECTO DADO CASOS MUY ESPECIALES
-					#DEFAULT SIZE FOR VERY SPECIAL CASES
+			#DEFAULT SIZE FOR VERY SPECIAL CASES
 #########################################################################
 $CXTRAS="";				#NO USAR!!!! ES PARA LA DETECCION DE MULTISESION
-						#DON'T USE!!! IS FOR MULTISESSION AUTODETECTION
+					#DON'T USE!!! IS FOR MULTISESSION AUTODETECTION
 $MXTRAS="";				#NO USAR!!!! ES PARA LA DETECCION DE MULTISESION
-						#DON'T USE!!! IS FOR MULTISESSION AUTODETECTION
-$CDR_FLAGS="-multi -waiti $EJECT $DUMMY gracetime=2 -v -data";
-						#FLAGS PARA CDRECORD, TRATAR DE NO MODIFICAR!!!!
-						#CDRECORD FLAGS, TRY TO DON'T TOUCH!!!
+					#DON'T USE!!! IS FOR MULTISESSION AUTODETECTION
+$CDR_FLAGS="-tao -multi -waiti $EJECT $DUMMY gracetime=2 -v -data";
+				#FLAGS PARA CDRECORD, TRATAR DE NO MODIFICAR!!!!
+				#CDRECORD FLAGS, TRY TO DON'T TOUCH!!!
 $ERASE="off";			#NO USAR!!!! ES PARA  BORRAR EN VEZ DE GRABAR
-						#DON'T USE IS FOR ERASE INSTEAD OF RECORD
+				#DON'T USE IS FOR ERASE INSTEAD OF RECORD
+$BURNISO="off";			#NO USAR!!!! ES PARA GRABAR UNA ISO 
+				#DON'T USE IS FOR ERASE INSTEAD OF RECORD
 #########################################################################
 ######################### ARGUMENTOS DE ENTRADA #########################
 system("clear");
@@ -82,19 +84,26 @@ foreach(@ARGV){
 	if ($param eq "--debug"){$DEBUG=$arg;$flag="on";}
 	if ($param eq "--erase"){$ERASE=$arg;$flag="on";}
 	if ($param eq "--ignoresize"){$IGNORESIZE=$arg;$flag="on";}
+	if ($param eq "--burniso"){$BURNISO=$arg;}
     }#end argv
     if ($flag eq "off"){$FILES="$FILES\"$l\" ";}
 }#
 #########################################################################
 ###################  CHEQUEOS DE ESPACIO Y DISCO  #######################
-$CDR_SPEED=getSpeed($CDR_SPEED);
-$CDSTAT=`cdrecord dev=$CDR_DEVICE -msinfo 2>/dev/null`;
-chomp $CDSTAT;
 if ($ERASE eq "on"){print("Mode	: Deleting CDRW / Borrando disco REGRABABLE\n\n\n");
 		    system("sleep 4");
 		    system("cdrecord dev=$CDR_DEVICE -v speed=$CDR_SPEED blank=fast $CDR_XTRAS $EJECT");
-		    exit(0);
+		    if (($FILES eq "") and ($BURNISO eq "")){exit(0);}
 		    }
+if ($BURNISO ne "off"){
+$CDR_CMDLINE="cdrecord dev=$CDR_DEVICE  -dao -multi -eject -v  $CDR_XTRAS fs=$CDR_FIFOSIZE speed=$CDR_SPEED -data $BURNISO";
+print "$CDR_CMDLINE\n";
+system($CDR_CMDLINE);
+exit(0);
+}
+$CDR_SPEED=getSpeed($CDR_SPEED);
+$CDSTAT=`cdrecord dev=$CDR_DEVICE -msinfo 2>/dev/null`;
+chomp $CDSTAT;
 if ($CDSTAT ne "") {print("Mode	: Continuando CD multisesión\n");
     $MXTRAS="-M $CDR_DEVICE";$CXTRAS="-C $CDSTAT";}
 else {
@@ -138,7 +147,7 @@ sub usage_es {
     print ("\t--cdxtras=-dummy\t\tCDRECORD EXTRAS\n");
     print ("\t--mkxtras=-f\t\tMKISOFS EXTRAS\n");
     print ("\t--debug=on\t\tDEBUG, IMPRIME LA SALIDA\n");
-	print ("\t--ignoresize=on\t\tIGNORA EL CHEQUEO DE DATOS\n");
+    print ("\t--ignoresize=on\t\tIGNORA EL CHEQUEO DE DATOS\n");
     print ("\n\nej: add2cd /home/gus/bin\n");
     print ("agrega al cd el contenido de un directorio (/bin)\n\n");
     print ("ej: add2cd /home/gus/bin /compartir/publicar.html\n");
@@ -151,6 +160,7 @@ sub usage_es {
     print ("sigue los enlaces simbolicos dentro de (/home/gus/bin) y el archivo\n\n");
     print ("ej: add2cd --erase=on\n");
     print ("Borra el CDRW (sólo TOC)\n\n");
+    print ("Ej: add2cd --burniso=ulinux_full.iso\t\tGRABA LA ISO EN EL CD\n");
 
     exit(0);
 }
