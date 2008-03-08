@@ -12,12 +12,13 @@
 #			:and avobe
 #Descripción	:Agrega datos a un CDR o CDRW en modo multisesión, interfaz para cdrecord
 #Description	:Add data onto a CDR or CDRW in multisession mode, frontend for cdrecord
-$VERSION="2.1-20050720"; #LAST MODIFY
+$VERSION="3.0-20080308"; #LAST MODIFY
+$VOLUME_NAME="ADD2CDPRJ";
 #########################################################################
 #########################  SETUP DEFAULTS  ##############################
-$CDR_DEVICE="/dev/cdrw"; 	#DISPOSITIVO SCSI, BUSCARLO CON:cdrecord -scanbus
+$CDR_DEVICE="/dev/hdg"; 	#DISPOSITIVO SCSI, BUSCARLO CON:cdrecord -scanbus
 						#SCSI DEVICE OR IDE DEVICE try:cdrecord -scanbus
-$CDR_SPEED="16";		#MAXIMA VELOCIDAD, SI EL SISTEMA SE ENLENTECE, BAJAR
+$CDR_SPEED="32";		#MAXIMA VELOCIDAD, SI EL SISTEMA SE ENLENTECE, BAJAR
 						#MAX SPEED, IF SYSTEM GOES SLOW, DOWN IT
 $CDR_FIFOSIZE="30m";	#TAMAÑO DEL BUFFER, NO SE PUEDE MAS DE 30m
 						#BUFFER SIZE, CAN'T BE MORE THAN 30m
@@ -38,7 +39,7 @@ $CDR_XTRAS="driveropts=burnfree";
 $DUMMY="";		#SOLO PARA DEBUG, EN CASO DE REPROGRAMACION
 			#JUST FOR DEBUG IF YOU WISH TO TOUCH THE CODE
 #########################################################################
-$MKF_XTRAS="-J -r -allow-leading-dots -graft-points";
+$MKF_XTRAS="-J -r -allow-leading-dots --graft-points --joliet-long";
 			#FLAGS EXTRAS PARA USO GENERAL VER:add2cd --help
 			#EXTRA FLAGS FOR GENERAL PURPOSE SEE: add2cd --help
 #########################################################################
@@ -76,6 +77,7 @@ foreach(@ARGV){
 	if ($param eq "--speed"){$CDR_SPEED=$arg;$flag="on";}
 	if ($param eq "--dev"){$CDR_DEVICE=$arg;$flag="on";}
 	if ($param eq "--fs"){$CDR_FIFOSIZE=$arg;$flag="on";}
+	if ($param eq "--V"){$VOLUME_NAME=$arg;$flag="on";}
 	if ($param eq "--f"){if ($arg eq "on"){$FOLLOW="-f";}
 			   if ($arg eq "off"){$FOLLOW="";}
 			    $flag="on";}
@@ -88,6 +90,7 @@ foreach(@ARGV){
     }#end argv
     if ($flag eq "off"){$FILES="$FILES\"$l\" ";}
 }#
+$FILES=~s/=/\"=\"/g;
 #########################################################################
 ###################  CHEQUEOS DE ESPACIO Y DISCO  #######################
 if ($ERASE eq "on"){print("Mode	: Deleting CDRW / Borrando disco REGRABABLE\n\n\n");
@@ -109,8 +112,8 @@ if ($CDSTAT ne "") {print("Mode	: Continuando CD multisesión\n");
 else {
     if (getToc() eq "on"){print "Put a valid disc / Inserte un disco válido\n"; exit(1);}
     print ("Mode	: Starting / Iniciando CD multisesión\n");}
-$CDR_CMDLINE="mkisofs -J -l -L -r $MKF_XTRAS $FOLLOW $MXTRAS $CXTRAS -gui $FILES | cdrecord dev=$CDR_DEVICE fs=$CDR_FIFOSIZE speed=$CDR_SPEED $CDR_XTRAS $CDR_FLAGS -";
-$MKI_CMDLINE="mkisofs -o /dev/null -J -l -L -r $MKF_XTRAS $FOLLOW $MXTRAS $CXTRAS -gui $FILES 2>&1";
+$CDR_CMDLINE="mkisofs $MKF_XTRAS -V $VOLUME_NAME $FOLLOW $MXTRAS $CXTRAS $FILES | cdrecord dev=$CDR_DEVICE fs=$CDR_FIFOSIZE speed=$CDR_SPEED $CDR_XTRAS $CDR_FLAGS -";
+$MKI_CMDLINE="mkisofs -o /dev/null $MKF_XTRAS $FOLLOW $MXTRAS $CXTRAS $FILES 2>&1";
 checkSize($MKI_CMDLINE);
 print "\n\n\n";
 
@@ -146,6 +149,7 @@ sub usage_es {
     print ("\t--erase=on     \t\tBorra regrabables\n");
     print ("\t--cdxtras=-dummy\t\tCDRECORD EXTRAS\n");
     print ("\t--mkxtras=-f\t\tMKISOFS EXTRAS\n");
+    print ("\t--V=\t\t VOLUME_NAME\n");
     print ("\t--debug=on\t\tDEBUG, IMPRIME LA SALIDA\n");
     print ("\t--ignoresize=on\t\tIGNORA EL CHEQUEO DE DATOS\n");
     print ("\n\nej: add2cd /home/gus/bin\n");
