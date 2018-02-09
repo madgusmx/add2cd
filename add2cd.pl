@@ -8,7 +8,7 @@
 #Url2		:http://www.compunauta.com/forums/linux/grabarcds/img/add2cd
 #cdrecord	:Cdrecord-Clone 2.01 (i686-pc-linux-gnu) Copyright (C) 1995-2004 Jrg Schilling
 #			:and avobe
-#mkisofs	:mkisofs 2.01 (i686-pc-linux-gnu)
+#xorrisofs	:xorrisofs 2.01 (i686-pc-linux-gnu)
 #			:and avobe
 #Descripción	:Agrega datos a un CDR o CDRW en modo multisesión, interfaz para cdrecord
 #Description	:Add data onto a CDR or CDRW in multisession mode, frontend for cdrecord
@@ -16,9 +16,9 @@ $VERSION="3.0-20080308"; #LAST MODIFY
 $VOLUME_NAME="ADD2CDPRJ";
 #########################################################################
 #########################  SETUP DEFAULTS  ##############################
-$CDR_DEVICE="/dev/hdg"; 	#DISPOSITIVO SCSI, BUSCARLO CON:cdrecord -scanbus
-						#SCSI DEVICE OR IDE DEVICE try:cdrecord -scanbus
-$CDR_SPEED="32";		#MAXIMA VELOCIDAD, SI EL SISTEMA SE ENLENTECE, BAJAR
+$CDR_DEVICE="/dev/sr0"; 	#DISPOSITIVO SCSI, BUSCARLO CON:wodim -scanbus
+						#SCSI DEVICE OR IDE DEVICE try:wodim -scanbus
+$CDR_SPEED="24";		#MAXIMA VELOCIDAD, SI EL SISTEMA SE ENLENTECE, BAJAR
 						#MAX SPEED, IF SYSTEM GOES SLOW, DOWN IT
 $CDR_FIFOSIZE="30m";	#TAMAÑO DEL BUFFER, NO SE PUEDE MAS DE 30m
 						#BUFFER SIZE, CAN'T BE MORE THAN 30m
@@ -95,25 +95,25 @@ $FILES=~s/=/\"=\"/g;
 ###################  CHEQUEOS DE ESPACIO Y DISCO  #######################
 if ($ERASE eq "on"){print("Mode	: Deleting CDRW / Borrando disco REGRABABLE\n\n\n");
 		    system("sleep 4");
-		    system("cdrecord dev=$CDR_DEVICE -v speed=$CDR_SPEED blank=fast $CDR_XTRAS $EJECT");
+		    system("wodim dev=$CDR_DEVICE -v speed=$CDR_SPEED blank=fast $CDR_XTRAS $EJECT");
 		    if (($FILES eq "") and ($BURNISO eq "")){exit(0);}
 		    }
 if ($BURNISO ne "off"){
-$CDR_CMDLINE="cdrecord dev=$CDR_DEVICE  -dao -multi -eject -v  $CDR_XTRAS fs=$CDR_FIFOSIZE speed=$CDR_SPEED -data $BURNISO";
+$CDR_CMDLINE="wodim dev=$CDR_DEVICE  -dao -multi -eject -v  $CDR_XTRAS fs=$CDR_FIFOSIZE speed=$CDR_SPEED -data $BURNISO";
 print "$CDR_CMDLINE\n";
 system($CDR_CMDLINE);
 exit(0);
 }
 $CDR_SPEED=getSpeed($CDR_SPEED);
-$CDSTAT=`cdrecord dev=$CDR_DEVICE -msinfo 2>/dev/null`;
+$CDSTAT=`wodim dev=$CDR_DEVICE -msinfo 2>/dev/null`;
 chomp $CDSTAT;
 if ($CDSTAT ne "") {print("Mode	: Continuando CD multisesión\n");
     $MXTRAS="-M $CDR_DEVICE";$CXTRAS="-C $CDSTAT";}
 else {
     if (getToc() eq "on"){print "Put a valid disc / Inserte un disco válido\n"; exit(1);}
     print ("Mode	: Starting / Iniciando CD multisesión\n");}
-$CDR_CMDLINE="mkisofs $MKF_XTRAS -V $VOLUME_NAME $FOLLOW $MXTRAS $CXTRAS $FILES | cdrecord dev=$CDR_DEVICE fs=$CDR_FIFOSIZE speed=$CDR_SPEED $CDR_XTRAS $CDR_FLAGS -";
-$MKI_CMDLINE="mkisofs -o /dev/null $MKF_XTRAS $FOLLOW $MXTRAS $CXTRAS $FILES 2>&1";
+$CDR_CMDLINE="xorrisofs $MKF_XTRAS -V $VOLUME_NAME $FOLLOW $MXTRAS $CXTRAS $FILES | wodim dev=$CDR_DEVICE fs=$CDR_FIFOSIZE speed=$CDR_SPEED $CDR_XTRAS $CDR_FLAGS -";
+$MKI_CMDLINE="xorrisofs -o /dev/null $MKF_XTRAS $FOLLOW $MXTRAS $CXTRAS $FILES 2>&1";
 checkSize($MKI_CMDLINE);
 print "\n\n\n";
 
@@ -148,7 +148,7 @@ sub usage_es {
     print ("\t--f=on     \t\tFollow SymLinks\n");
     print ("\t--erase=on     \t\tBorra regrabables\n");
     print ("\t--cdxtras=-dummy\t\tCDRECORD EXTRAS\n");
-    print ("\t--mkxtras=-f\t\tMKISOFS EXTRAS\n");
+    print ("\t--mkxtras=-f\t\txorrisofs EXTRAS\n");
     print ("\t--V=\t\t VOLUME_NAME\n");
     print ("\t--debug=on\t\tDEBUG, IMPRIME LA SALIDA\n");
     print ("\t--ignoresize=on\t\tIGNORA EL CHEQUEO DE DATOS\n");
@@ -177,7 +177,7 @@ sub usage_en {
     print ("\t--f=on     \t\tFollow SymLinks\n");
     print ("\t--erase=on     \t\tDELETE CDRW\n");
     print ("\t--cdxtras=-dummy\t\tCDRECORD EXTRAS\n");
-    print ("\t--mkxtras=-f\t\tMKISOFS EXTRAS\n");
+    print ("\t--mkxtras=-f\t\txorrisofs EXTRAS\n");
     print ("\t--debug=on\t\tDEBUG, PRINT CMDLINE BEFORE EXECUTING\n");
 	print ("\t--ignoresize=on\t\tIGNORES DATA CHECKING\n");
     print ("\n\nej: add2cd /home/gus/bin\n");
@@ -200,7 +200,7 @@ sub usage_en {
 sub getSpeed {
 	my ($cdrspeed)=@_;
 	my $speedflag,$info,$man,$type,@cdrlines,$cdrmin;
-	my $cmdline=`cdrecord dev=$CDR_DEVICE -atip 2>/dev/null`;
+	my $cmdline=`wodim dev=$CDR_DEVICE -atip 2>/dev/null`;
 	@cdrlines=split /\n/,$cmdline;
 	foreach(@cdrlines){$l=$_;
 	    if($l=~/.*(ATIP info from disk\:).*/i){$info="on";}
@@ -244,8 +244,8 @@ sub checkSize(){
 	}#end foreach
 	print "ESize	: $size MB\n";
 	if ($size eq ""){
-	print "\n\nMkisofs no devolvió tamaño, revise que los archivos existan.\nY que no haya algún problema que implique borrar el disco\nGENERANDO SALIDA DE ERRORES, ESPERE 5 SEGUNDOS...\n\n";
-	print "\n\nMkisofs does not give size, check the files for existence\nAnd any other weird problem that implies to erase the disk\nGENERATING ERRORS, 5 SECONDS OF SLEEP...\n\n";
+	print "\n\nxorrisofs no devolvió tamaño, revise que los archivos existan.\nY que no haya algún problema que implique borrar el disco\nGENERANDO SALIDA DE ERRORES, ESPERE 5 SEGUNDOS...\n\n";
+	print "\n\nxorrisofs does not give size, check the files for existence\nAnd any other weird problem that implies to erase the disk\nGENERATING ERRORS, 5 SECONDS OF SLEEP...\n\n";
 	system("sleep 5");
 	foreach(@cdrlines){print "$_\n";}#end foreach
 	exit(1);
@@ -260,7 +260,7 @@ sub checkSize(){
 #SUBRUTINA DE DETECCION DE TOC
 sub getToc(){
 	my $toc="off";
-	my $cmdline=`cdrecord dev=$CDR_DEVICE -toc 2>/dev/null`;
+	my $cmdline=`wodim dev=$CDR_DEVICE -toc 2>/dev/null`;
 	@cdrlines=split /\n/,$cmdline;
 	foreach(@cdrlines){$l=$_;
         if($l=~/.*(track\:).*/i){$toc="on";}
