@@ -1,0 +1,25 @@
+#!/usr/bin/perl
+%myhash={};
+if ($ARGV[0] eq ""){
+print "	usar: gushash directorio\n";
+exit(0);
+}
+$WDIR=`pwd`;
+open HSY,"find $ARGV[0] $ARGV[1] $ARGV[2] $ARGV[3] $ARGV[4] -type f |";
+while (<HSY>){
+$file=$_;
+chomp $file;
+print("opening \"$file\"\n");
+$md5file=`md5sum \"$file\" | awk '{print \$1}'`;
+print("$md5file");
+if ($myhash{"$md5file"} eq ""){
+    $myhash{"$md5file"}="$file";
+}else{
+    system("rm -fv \"$file\"");
+    system("ln -v \"$myhash{$md5file}\" \"$file\"");
+    #sleep(1);
+}
+
+}
+close HSY;
+
