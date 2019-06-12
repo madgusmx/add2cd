@@ -1,0 +1,25 @@
+#!/bin/bash
+# Interval 360 = 5 minutos
+INTERVAL=360
+if  test "f$1" "=" "f"
+then echo "usage $0 folder/file /dev/sr0 project"
+    echo "Warning: if the disc gets full it will be overwritten"
+    exit -1
+fi
+WKF="/tmp/session/$3"
+while true
+do
+SS=`date +%Y%m%d%H%M%S`
+echo $SS
+mkdir -p "$WKF/$SS"
+rsync -av "$1/" "$WKF/$SS"
+hardup "$WKF/" 2>&1 >/dev/null
+if ! growisofs -use-the-force-luke=notray -M $2 -J -r --joliet-long -V "$3" --graft-points "$3=$WKF/"
+then
+    if ! growisofs -Z $2 -J -r --joliet-long -V "$3" --graft-points "$3=$WKF/"
+	then echo "Media Error or Wrong device $2"
+    fi
+fi
+echo "Waiting $INTERVAL seconds"
+sleep $INTERVAL
+done
