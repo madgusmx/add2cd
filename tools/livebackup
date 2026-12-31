@@ -1,25 +1,104 @@
 #!/bin/bash
-# Interval 360 = 5 minutos
-INTERVAL=360
-if  test "f$1" "=" "f"
-then echo "usage $0 folder/file /dev/sr0 project"
-    echo "Warning: if the disc gets full it will be overwritten"
-    exit -1
+# livebackup: every few minutes, if something changed, the project's folder is added to a
+# DVD±RW, BD-RE (or DVD±R, BD-R, CD-R/RW in multisession) as a new folder named after the
+# date and time: PROJECT/20190612010337, PROJECT/20190612010937, ...
+#
+# Each new folder is a clone of the one before (xorriso -clone) updated with what changed
+# (-update_r): the files that did not change point to the same data on the disc, so a
+# round costs the changed files plus the directories, a few KB. Any earlier version can be
+# read back from its folder, on any system that reads ISO 9660.
+#
+# With --growisofs, the old way: the folders are kept on this computer too (hard links
+# between them, rsync --link-dest), and growisofs adds a session with all of them. A round
+# then costs one whole copy of the project (3.3 MB for a 3 MB project): the earlier folders
+# are not written again, but ISO 9660 cannot point a new session's files at an earlier
+# session's data. On a DVD±RW or a BD-RE that is plenty of room for a day of work.
+#
+# It never starts the disc over by itself: a disc that is not blank and holds no ISO 9660
+# (for example UDF) is refused, and when the disc is full it stops and says so.
+#
+#   livebackup [--growisofs] FOLDER DEVICE PROJECT [SECONDS]      (SECONDS: 360 by default)
+#   e.g.  livebackup ~/src/myapp /dev/sr0 myapp
+#
+# Needs xorriso (DEVICE may then be an image file), or growisofs and rsync.
+set -u
+tool=xorriso
+[ "${1:-}" = --growisofs ] && { tool=growisofs; shift; }
+if [ $# -lt 3 ] || [ ! -d "$1" ]; then
+	echo "usage: $0 [--growisofs] FOLDER DEVICE PROJECT [SECONDS]"
+	echo "  every SECONDS (360) a new folder PROJECT/date-time on the disc, if FOLDER changed"
+	exit 1
 fi
-WKF="/tmp/session/$3"
-while true
-do
-SS=`date +%Y%m%d%H%M%S`
-echo $SS
-mkdir -p "$WKF/$SS"
-rsync -av "$1/" "$WKF/$SS"
-hardup "$WKF/" 2>&1 >/dev/null
-if ! growisofs -use-the-force-luke=notray -M $2 -J -r --joliet-long -V "$3" --graft-points "$3=$WKF/"
-then
-    if ! growisofs -Z $2 -J -r --joliet-long -V "$3" --graft-points "$3=$WKF/"
-	then echo "Media Error or Wrong device $2"
-    fi
-fi
-echo "Waiting $INTERVAL seconds"
-sleep $INTERVAL
+src=$1 dev=$2 prj=$3 every=${4:-360}
+state=${XDG_CACHE_HOME:-$HOME/.cache}/livebackup
+mkdir -p "$state" || exit 1
+stamp=$state/$prj.stamp
+
+# Blank, or ISO 9660 at sector 16: anything else is not ours to write over.
+blank() {
+	[ -z "$(dd if="$dev" bs=2048 skip=16 count=1 2>/dev/null | tr -d '\0')" ]
+}
+check_disc() {
+	local s
+	s=$(dd if="$dev" bs=2048 skip=16 count=1 2>/dev/null | head -c 6 | tail -c 5 | tr -d "\0")
+	[ "$s" = CD001 ] && return 0
+	blank && return 0
+	echo "livebackup: $dev holds something that is not ISO 9660 (UDF?): not written"
+	return 1
+}
+
+# The newest folder of the project on the disc, or nothing.
+last_folder() {
+	xorriso -indev "$dev" -ls "/$prj" 2>/dev/null | tr -d "'" | grep -E '^[0-9]{14}$' | sort | tail -1
+}
+
+# One round with xorriso: a clone of the newest folder, brought up to date.
+round_xorriso() {
+	local what
+	if [ -n "$last" ]; then
+		what=(-clone "/$prj/$last" "/$prj/$now" -update_r "$src" "/$prj/$now")
+	else
+		what=(-map "$src" "/$prj/$now")
+	fi
+	xorriso -abort_on FAILURE -dev "$dev" -volid "$prj" -joliet on "${what[@]}" -commit 2>&1
+}
+
+# One round with growisofs: the folders kept here, all of them in the new session.
+round_growisofs() {
+	local work=$state/$prj start=-M
+	mkdir -p "$work" || return 1
+	rm -rf "$work"/*.part
+	rsync -a ${last:+--link-dest="$work/$last"} "$src/" "$work/$now.part/" &&
+		mv "$work/$now.part" "$work/$now" || return 1
+	blank && start=-Z                       # (only a blank disc is started)
+	growisofs -use-the-force-luke=notray $start "$dev" -J -r --joliet-long -V "$prj" \
+		-graft-points "$prj=$work/" 2>&1 || { rm -rf "$work/$now"; return 1; }
+}
+
+while true; do
+	now=$(date +%Y%m%d%H%M%S)
+	if [ -e "$stamp" ] && [ -z "$(find "$src" -newer "$stamp" -print -quit)" ]; then
+		echo "$now: nothing changed"
+	else
+		check_disc || exit 1
+		touch "$stamp.new"
+		if [ $tool = xorriso ]; then
+			last=$(last_folder)
+		else
+			last=$(ls "$state/$prj" 2>/dev/null | grep -E '^[0-9]{14}$' | sort | tail -1)
+		fi
+		if out=$(round_$tool); then
+			mv "$stamp.new" "$stamp"
+			echo "$now: $prj/$now written${last:+ (from $last)}"
+		else
+			rm -f "$stamp.new"
+			echo "$out" | grep -E 'FAILURE|SORRY|:-\(' | tail -3
+			if echo "$out" | grep -q -i 'not enough\|too large\|no space\|exceeds\|end of media'; then
+				echo "livebackup: the disc is full: put another one and start again"
+				exit 2
+			fi
+			echo "livebackup: $now not written; trying again next round"
+		fi
+	fi
+	sleep "$every"
 done
