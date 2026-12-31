@@ -164,3 +164,23 @@ reemplaza al archivo, y los archivos de otro sistema de archivos se dejan como e
 ## Licencia
 
 GPL-2.0 (ver `LICENSE`). Autor: Gustavo Guillermo Pérez. Extras (desde 2004): Ernesto Varela.
+
+---
+
+## About Claude's part / Sobre la participación de Claude
+
+Every script up to 2023 (add2cd 1.3 to the wodim version, add2dvd, addtocd, and the first
+hardup and livebackup) was written by hand by Gustavo Guillermo Pérez, years before AI
+assistants existed; the commits dated 2003 to 2023 are those files as they were, only
+converted to UTF-8. On 31 December 2026, Claude (an AI assistant by Anthropic) helped put
+them on GitHub: it arranged that history from the dates of the files, fixed hardup and
+livebackup (the commits of that day, marked "Co-Authored-By: Claude"), and wrote this
+README.
+
+Todos los scripts hasta 2023 (de add2cd 1.3 a la versión con wodim, add2dvd, addtocd, y los
+primeros hardup y livebackup) los escribió a mano Gustavo Guillermo Pérez, años antes de que
+existieran los asistentes de IA; los commits fechados de 2003 a 2023 son esos archivos tal
+como estaban, sólo pasados a UTF-8. El 31 de diciembre de 2026, Claude (un asistente de IA de
+Anthropic) ayudó a subirlos a GitHub: armó esa historia con las fechas de los archivos,
+corrigió hardup y livebackup (los commits de ese día, marcados "Co-Authored-By: Claude") y
+escribió este README.
