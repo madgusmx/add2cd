@@ -1,25 +1,65 @@
 #!/usr/bin/perl
-%myhash={};
-if ($ARGV[0] eq ""){
-print "	usar: gushash directorio\n";
-exit(0);
-}
-$WDIR=`pwd`;
-open HSY,"find $ARGV[0] $ARGV[1] $ARGV[2] $ARGV[3] $ARGV[4] -type f |";
-while (<HSY>){
-$file=$_;
-chomp $file;
-print("opening \"$file\"\n");
-$md5file=`md5sum \"$file\" | awk '{print \$1}'`;
-print("$md5file");
-if ($myhash{"$md5file"} eq ""){
-    $myhash{"$md5file"}="$file";
-}else{
-    system("rm -fv \"$file\"");
-    system("ln -v \"$myhash{$md5file}\" \"$file\"");
-    #sleep(1);
+# hardup: identical files under the given folders become hard links of one of them.
+# Safe: a file is only replaced by a link once the link exists (made under a temporary
+# name, then renamed over it), the two files are compared byte by byte first, and files
+# on different file systems, or already the same file, are left alone. Any name works
+# (spaces, quotes, $). Files are grouped by size first: only those of the same size are read.
+#
+#   hardup [-n] FOLDER...      -n: only say what it would link
+use strict;
+use warnings;
+use File::Find;
+use File::Compare;
+use Digest::MD5;
+
+my $dry = 0;
+if (@ARGV && $ARGV[0] eq '-n') { $dry = 1; shift @ARGV; }
+if (!@ARGV) {
+	print "usage: hardup [-n] FOLDER...\n";
+	exit 0;
 }
 
-}
-close HSY;
+my %by_size;                    # size -> [files]
+find({ no_chdir => 1, wanted => sub {
+	return unless -f $_ && !-l $_;
+	push @{$by_size{-s _}}, $File::Find::name;
+} }, @ARGV);
 
+my ($linked, $saved) = (0, 0);
+for my $size (keys %by_size) {
+	my @files = @{$by_size{$size}};
+	next if @files < 2 || $size == 0;
+	my %first;              # "dev md5" -> file kept
+	for my $f (@files) {
+		my ($dev, $ino) = (stat $f)[0, 1];
+		next unless defined $dev;
+		open my $fh, '<', $f or next;
+		binmode $fh;
+		my $md5 = Digest::MD5->new->addfile($fh)->hexdigest;
+		close $fh;
+		my $key = "$dev $md5";
+		my $keep = $first{$key};
+		if (!defined $keep) {
+			$first{$key} = $f;
+			next;
+		}
+		my $kino = (stat $keep)[1];
+		next if $kino == $ino;                  # already one file
+		next if compare($keep, $f) != 0;        # not the same after all
+		print "$f -> $keep\n";
+		next if $dry;
+		my $tmp = "$f.hardup.$$";
+		if (!link($keep, $tmp)) {
+			warn "hardup: cannot link $keep: $!\n";
+			next;
+		}
+		if (!rename($tmp, $f)) {
+			warn "hardup: cannot replace $f: $!\n";
+			unlink $tmp;
+			next;
+		}
+		$linked++;
+		$saved += $size;
+	}
+}
+printf "%d files linked, %.1f MB saved\n", $linked, $saved / 1048576;
