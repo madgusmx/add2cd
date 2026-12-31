@@ -88,7 +88,7 @@ another file system are left alone.
 
 ## License
 
-GPL-2.0 (see `LICENSE`). Author: Gustavo Guillermo Pérez. add2dvd: with Ernesto Varela.
+GPL-2.0 (see `LICENSE`). Author: Gustavo Guillermo Pérez. Extras (from 2004 on): Ernesto Varela.
 
 ---
 
@@ -163,4 +163,4 @@ reemplaza al archivo, y los archivos de otro sistema de archivos se dejan como e
 
 ## Licencia
 
-GPL-2.0 (ver `LICENSE`). Autor: Gustavo Guillermo Pérez. add2dvd: con Ernesto Varela.
+GPL-2.0 (ver `LICENSE`). Autor: Gustavo Guillermo Pérez. Extras (desde 2004): Ernesto Varela.
